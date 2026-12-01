@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>ECUjd — Настройка и откатка ЭБУ М74, М86, Январь, Bosch по логам</title>
+  <meta name="description" content="Программно-аппаратный комплекс ECUjd для оффлайн-настройки и откатки прошивок по логам (ШДК и УДК). Расчёт ПЦН, БЦН, УОЗ для ВАЗ М74, М74.9, М86, Январь, Bosch ME17.9.7, Hyundai/KIA, ГАЗ, УАЗ.">
+  <meta name="keywords" content="ECUjd, настройка М74, настройка М86, настройка М74.9, откатка по логам, откатка без инженерника, расчёт ПЦН, БЦН, УОЗ, логгер ЭБУ, J2534, Scanmatik, K-Line, настройка Январь 7.2, Январь 5.1, Bosch ME17.9.7, ME17.9.11, SIM2K, Микас 12.3, ШДК, чип-тюнинг ВАЗ">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="ECUjd — Профессиональный комплекс оффлайн-настройки ЭБУ по логам">
+  <meta property="og:description" content="Точная откатка калибровок (ПЦН, БЦН, УОЗ) без дорогостоящих инженерных блоков. Поддержка М74, М86, Январь, Bosch, SIM2K.">
+  <meta property="og:site_name" content="ECUjd">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "ECUjd",
+    "operatingSystem": "Windows",
+    "applicationCategory": "AutomotiveDiagnosticSoftware",
+    "description": "Программно-аппаратный комплекс оффлайн-настройки и откатки калибровок ЭБУ (М74, М86, М74.9, Январь, Bosch, SIM2K, Микас) по логам с поддержкой ШДК, УДК, J2534 и K-Line.",
+    "offers": {
+      "@type": "Offer",
+      "availability": "https://schema.org/InStock",
+      "seller": {
+        "@type": "Organization",
+        "name": "ECUjd",
+        "email": "ECUjd@yandex.ru"
+      }
+    }
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg-main: #0b0e14;
+      --bg-card: #131822;
+      --bg-card-hover: #18202c;
+      --border: #232d3f;
+      --accent: #00e5ff;
+      --accent-dim: rgba(0, 229, 255, 0.12);
+      --green: #00e676;
+      --text-main: #e6edf3;
+      --text-muted: #8b949e;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(11, 14, 20, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 68px;
+      gap: 16px;
+    }
+
+    .logo {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 1.25rem;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .logo span {
+      color: var(--accent);
+    }
+
+    .logo-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      border-left: 1px solid var(--border);
+      padding-left: 8px;
+    }
+
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    nav a {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      transition: color 0.2s;
+    }
+
+    nav a:hover {
+      color: var(--accent);
+    }
+
+    .btn-header {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+
+    .btn-header:hover {
+      background: var(--accent);
+      color: #05080c;
+    }
+
+    .burger {
+      display: none;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      font-size: 1.3rem;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 48px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 36px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      background: var(--accent-dim);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      padding: 4px 12px;
+      border-radius: 4px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      line-height: 1.18;
+      margin-bottom: 18px;
+      font-weight: 800;
+    }
+
+    .hero p {
+      color: var(--text-muted);
+      font-size: 1.08rem;
+      margin-bottom: 28px;
+    }
+
+    .hero p strong {
+      color: var(--text-main);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #05080c;
+      font-weight: 700;
+      padding: 13px 22px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      transition: transform 0.15s, opacity 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      font-weight: 600;
+      padding: 13px 22px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      transition: border-color 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+    }
+
+    /* Terminal Box */
+    .terminal {
+      background: #090c10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-family: var(--font-mono);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .terminal-bar {
+      background: #141a24;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #2d3748;
+    }
+
+    .dots span:first-child { background: #ff5f56; }
+    .dots span:nth-child(2) { background: #ffbd2e; }
+    .dots span:nth-child(3) { background: #27c93f; }
+
+    .terminal-body {
+      padding: 18px;
+      font-size: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .t-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: baseline;
+    }
+
+    .t-key {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .t-val {
+      color: var(--text-main);
+    }
+
+    .t-status {
+      color: var(--green);
+    }
+
+    /* Sections */
+    section {
+      padding: 64px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sec-tag {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--accent);
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    h2 {
+      font-size: 1.9rem;
+      margin-bottom: 12px;
+      line-height: 1.25;
+    }
+
+    .sec-desc {
+      color: var(--text-muted);
+      max-width: 720px;
+      margin-bottom: 34px;
+    }
+
+    /* Modules */
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 26px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .card:hover {
+      border-color: rgba(0, 229, 255, 0.4);
+      background: var(--bg-card-hover);
+    }
+
+    .mod-label {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .card h3 {
+      font-size: 1.25rem;
+      margin-bottom: 12px;
+    }
+
+    .card p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-bottom: 18px;
+    }
+
+    .feature-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .feature-list li {
+      position: relative;
+      padding-left: 20px;
+      font-size: 0.92rem;
+      color: var(--text-main);
+    }
+
+    .feature-list li::before {
+      content: "›";
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 1.1rem;
+      line-height: 1.2;
+    }
+
+    .adapters-bar {
+      margin-top: 28px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .adapters-title {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+    }
+
+    .adapters-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .tag-pill {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.86rem;
+      font-family: var(--font-mono);
+    }
+
+    /* ECU Filter & Grid */
+    .filter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .tab-btn {
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .tab-btn:hover,
+    .tab-btn.active {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .ecu-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .ecu-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .ecu-card.hidden {
+      display: none;
+    }
+
+    .ecu-brand {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .ecu-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .ecu-meta {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    /* Steps */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 22px;
+    }
+
+    .step-num {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    /* Contacts */
+    .contacts-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      margin-top: 24px;
+    }
+
+    .contact-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      transition: border-color 0.2s;
+    }
+
+    .contact-card:hover {
+      border-color: var(--accent);
+    }
+
+    .contact-link {
+      font-family: var(--font-mono);
+      color: var(--accent);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .copy-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 12px 18px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .copy-email {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .btn-copy {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    /* Footer */
+    footer {
+      padding: 28px 0;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+    }
+
+    /* Mobile Responsiveness */
+    @media (max-width: 960px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+      }
+      .ecu-grid,
+      .steps-grid,
+      .contacts-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 768px) {
+      .burger {
+        display: block;
+      }
+
+      .logo-sub {
+        display: none;
+      }
+
+      nav {
+        display: none;
+        width: 100%;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 14px 0 18px;
+        gap: 14px;
+        border-top: 1px solid var(--border);
+      }
+
+      nav.open {
+        display: flex;
+      }
+
+      .header-inner {
+        flex-wrap: wrap;
+        padding: 10px 0;
+      }
+
+      .btn-header {
+        display: none;
+      }
+
+      .hero {
+        padding: 40px 0 36px;
+      }
+
+      h1 {
+        font-size: 1.75rem;
+      }
+
+      h2 {
+        font-size: 1.45rem;
+      }
+
+      section {
+        padding: 44px 0;
+      }
+
+      .modules-grid,
+      .ecu-grid,
+      .steps-grid,
+      .contacts-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .hero-actions {
+        flex-direction: column;
+      }
+
+      .btn-primary,
+      .btn-secondary {
+        width: 100%;
+      }
+
+      .filter-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 8px;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .tab-btn {
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .terminal-body {
+        font-size: 0.8rem;
+        padding: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="container header-inner">
+      <a href="#" class="logo">ECU<span>jd</span> <span class="logo-sub">CORE // LOG &amp; TUNE</span></a>
+      <button class="burger" id="burgerBtn" aria-label="Открыть меню">☰</button>
+      <nav id="mainNav">
+        <a href="#modules">Модули</a>
+        <a href="#ecu">Поддержка ЭБУ</a>
+        <a href="#workflow">Алгоритм работы</a>
+        <a href="#contacts">Контакты</a>
+      </nav>
+      <a href="#contacts" class="btn-header">Заказать / Написать</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="badge">OFFLINE CALIBRATION SUITE // READY</span>
+          <h1>Профессиональный комплекс оффлайн-настройки ЭБУ по логам</h1>
+          <p>
+            Программно-аппаратный комплекс <strong>ECUjd</strong> для точной откатки калибровок двигателей без дорогостоящих инженерных блоков. Снятие логов в реальном времени и расчёт поправок <strong>ПЦН, БЦН, УОЗ</strong> для М74, М86, Январь, Bosch и других ЭБУ.
+          </p>
+          <div class="hero-actions">
+            <a href="mailto:ECUjd@yandex.ru" class="btn-primary">Написать на ECUjd@yandex.ru</a>
+            <a href="#ecu" class="btn-secondary">Список поддерживаемых ЭБУ</a>
+          </div>
+        </div>
+
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span>ECUjd_DIAG_MONITOR.EXE</span>
+            <div class="dots"><span></span><span></span><span></span></div>
+          </div>
+          <div class="terminal-body">
+            <div class="t-row"><span class="t-key">[INTERFACE]</span><span class="t-val">J2534 / K-Line</span></div>
+            <div class="t-row"><span class="t-key">[TARGET]</span><span class="t-val">Lada / Hyundai / KIA / ГАЗ / УАЗ / Китай</span></div>
+            <div class="t-row"><span class="t-key">[MODE]</span><span class="t-val">LOG RECORDING + RT-CELL MAP</span></div>
+            <div class="t-row"><span class="t-key">[CALC]</span><span class="t-val">ПЦН / БЦН / УОЗ / Состав смеси / Фаза</span></div>
+            <div class="t-row"><span class="t-key">[CORRECTION]</span><span class="t-val">ШДК + УДК коррекция</span></div>
+            <div class="t-row"><span class="t-key">[STATUS]</span><span class="t-status">Готов к откатке по логам...</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="modules">
+      <div class="container">
+        <span class="sec-tag">// 01. АРХИТЕКТУРА КОМПЛЕКСА</span>
+        <h2>Два модуля для полного цикла настройки</h2>
+        <p class="sec-desc">Работа разделена на высокоскоростной регистратор параметров в автомобиле и аналитический модуль расчёта калибровок.</p>
+
+        <div class="modules-grid">
+          <article class="card">
+            <span class="mod-label">MODULE_01 // LOGGER</span>
+            <h3>Модуль снятия логов и диагностики</h3>
+            <p>Высокоскоростной опрос параметров ЭБУ и широкополосного датчика кислорода (ШДК) с визуализацией попадания в режимные точки прямо во время заезда.</p>
+            <ul class="feature-list">
+              <li>Визуальная сетка режимных точек (Обороты / Нагрузка / Дроссель) в реальном времени</li>
+              <li>Поддержка стандартного УДК и внешнего ШДК (Innovate, AEM и др.)</li>
+              <li>Контроль детонации, отскоков УОЗ, коррекций топливоподачи и температуры</li>
+              <li>Работа с доступными адаптерами без доработки ЭБУ</li>
+            </ul>
+          </article>
+
+          <article class="card">
+            <span class="mod-label">MODULE_02 // ANALYZER &amp; TUNER</span>
+            <h3>Модуль обработки логов и расчёта карт</h3>
+            <p>Анализ записанных заездов с фильтрацией переходных режимов, автоматическим расчётом поправочных коэффициентов и переносом в калибровки прошивки.</p>
+            <ul class="feature-list">
+              <li>Фильтрация стационарных и переходных режимов (ускорение, ПХХ, прогрев)</li>
+              <li>Расчёт таблиц наполнения (ПЦН / БЦН / VE) по ШДК и топливным коррекциям</li>
+              <li>Анализ и корректировка углов опережения зажигания (УОЗ) по детонации</li>
+              <li>Удобный экспорт и перенос рассчитанных таблиц в редактор калибровок</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="adapters-bar">
+          <span class="adapters-title">// ПОДДЕРЖИВАЕМЫЕ АДАПТЕРЫ</span>
+          <div class="adapters-tags">
+            <span class="tag-pill">J2534 (Scanmatik 2 / 2 Pro, Dialink)</span>
+            <span class="tag-pill">K-Line (FTDI / CH340)</span>
+            <span class="tag-pill">ШДК (COM / USB)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ecu">
+      <div class="container">
+        <span class="sec-tag">// 02. ПОДДЕРЖИВАЕМЫЕ ЭБУ</span>
+        <h2>Охват блоков управления</h2>
+        <p class="sec-desc">Выберите марку, чтобы посмотреть поддерживаемые семейства ЭБУ для откатки и настройки по логам. Список постоянно дополняется.</p>
+
+        <div class="filter-tabs" role="tablist">
+          <button class="tab-btn active" data-filter="all">Все марки</button>
+          <button class="tab-btn" data-filter="lada">Lada / ВАЗ</button>
+          <button class="tab-btn" data-filter="hk">Hyundai / KIA</button>
+          <button class="tab-btn" data-filter="gaz">ГАЗ / УАЗ</button>
+          <button class="tab-btn" data-filter="china">Китай Авто</button>
+        </div>
+
+        <div class="ecu-grid">
+          <div class="ecu-card" data-brand="lada">
+            <div class="ecu-brand">LADA / ВАЗ</div>
+            <div class="ecu-title">Итэлма М74 / М74CAN / М74.5</div>
+            <div class="ecu-meta">K-Line / CAN • Granta, Kalina, Priora</div>
+          </div>
+
+          <div class="ecu-card" data-brand="lada">
+            <div class="ecu-brand">LADA / ВАЗ</div>
+            <div class="ecu-title">Итэлма М74.8 / М74.9</div>
+            <div class="ecu-meta">CAN • Granta FL, Niva Legend / Travel</div>
+          </div>
+
+          <div class="ecu-card" data-brand="lada">
+            <div class="ecu-brand">LADA / ВАЗ</div>
+            <div class="ecu-title">Итэлма М86 / М86И</div>
+            <div class="ecu-meta">CAN • Vesta, XRAY, Largus</div>
+          </div>
+
+          <div class="ecu-card" data-brand="lada">
+            <div class="ecu-brand">LADA / ВАЗ</div>
+            <div class="ecu-title">Bosch M7.9.7(+) / ME17.9.7(1)</div>
+            <div class="ecu-meta">K-Line / CAN • Классика, Нива, Приора</div>
+          </div>
+
+          <div class="ecu-card" data-brand="lada">
+            <div class="ecu-brand">LADA / ВАЗ</div>
+            <div class="ecu-title">Январь 5.1 / Январь 7.2 / М73</div>
+            <div class="ecu-meta">K-Line • Атмосферные и турбо-конфигурации</div>
+          </div>
+
+          <div class="ecu-card" data-brand="hk">
+            <div class="ecu-brand">HYUNDAI / KIA</div>
+            <div class="ecu-title">Bosch ME17.9.11 / 12 / 13 / 21</div>
+            <div class="ecu-meta">CAN • Solaris, Rio, Creta, Elantra, Ceed</div>
+          </div>
+
+          <div class="ecu-card" data-brand="hk">
+            <div class="ecu-brand">HYUNDAI / KIA</div>
+            <div class="ecu-title">SIM2K-140 / 141 / 241 / 245 / 341</div>
+            <div class="ecu-meta">CAN • Sonata, Optima, Sportage, ix35</div>
+          </div>
+
+          <div class="ecu-card" data-brand="gaz">
+            <div class="ecu-brand">ГАЗ / УАЗ</div>
+            <div class="ecu-title">Микас 10.3 / 11 / 12 / 12.3</div>
+            <div class="ecu-meta">K-Line / CAN • Газель Бизнес / Next</div>
+          </div>
+
+          <div class="ecu-card" data-brand="gaz">
+            <div class="ecu-brand">ГАЗ / УАЗ</div>
+            <div class="ecu-title">Bosch ME17.9.7 / ME17.9.71</div>
+            <div class="ecu-meta">K-Line / CAN • УАЗ Патриот, Хантер, Буханка</div>
+          </div>
+
+          <div class="ecu-card" data-brand="china">
+            <div class="ecu-brand">КИТАЙ АВТО</div>
+            <div class="ecu-title">Bosch ME17.8.8 / ME17.8.10 / Delphi MT22.1</div>
+            <div class="ecu-meta">CAN • Chery, Geely, Haval, Lifan, Great Wall</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="workflow">
+      <div class="container">
+        <span class="sec-tag">// 03. ПРОЦЕСС НАСТРОЙКИ</span>
+        <h2>Как проходит работа с ECUjd</h2>
+        <p class="sec-desc">Понятный последовательный процесс без необходимости впаивать инженерные платы в штатный ЭБУ.</p>
+
+        <div class="steps-grid">
+          <div class="card">
+            <span class="step-num">STEP 01</span>
+            <h3>Подключение и запись лога</h3>
+            <p>Подключаете адаптер к диагностическому разъёму OBD-II, выбираете нужный ЭБУ (М74, М86, Январь и др.) и записываете лог в различных режимах нагрузки и оборотов.</p>
+          </div>
+
+          <div class="card">
+            <span class="step-num">STEP 02</span>
+            <h3>Автоматический расчёт</h3>
+            <p>Загружаете файл лога в модуль обработки ECUjd. Программа отсеивает переходные режимы и рассчитывает поправки по таблицам ПЦН, БЦН и УОЗ.</p>
+          </div>
+
+          <div class="card">
+            <span class="step-num">STEP 03</span>
+            <h3>Запись калибровок</h3>
+            <p>Переносите обновлённые таблицы в прошивку, записываете её в ЭБУ привычным загрузчиком и при необходимости делаете контрольный заезд.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="contacts">
+      <div class="container">
+        <span class="sec-tag">// 04. СВЯЗЬ И ЗАКАЗ</span>
+        <h2>Приобретение и вопросы по ECUjd</h2>
+        <p class="sec-desc">Для уточнения актуальной стоимости, комплектации, списка поддерживаемых софтов и оформления лицензии пишите на электронную почту:</p>
+
+        <div class="copy-box">
+          <span class="copy-email" id="emailText">ECUjd@yandex.ru</span>
+          <button class="btn-copy" id="copyBtn" type="button">Скопировать</button>
+        </div>
+
+        <div class="contacts-grid">
+          <a href="mailto:ECUjd@yandex.ru" class="contact-card">
+            <div>
+              <h3>Электронная почта</h3>
+              <p class="ecu-meta">ECUjd@yandex.ru — заказы и консультации</p>
+            </div>
+            <span class="contact-link">MAIL →</span>
+          </a>
+
+          <a href="https://vk.com/ecujd" target="_blank" rel="noopener noreferrer" class="contact-card">
+            <div>
+              <h3>Сообщество ВКонтакте</h3>
+              <p class="ecu-meta">vk.com/ecujd — обновления, новости и обсуждения</p>
+            </div>
+            <span class="contact-link">VK →</span>
+          </a>
+
+          <a href="https://www.drive2.ru" target="_blank" rel="noopener noreferrer" class="contact-card">
+            <div>
+              <h3>Блог на DRIVE2</h3>
+              <p class="ecu-meta">Примеры настройки и технические статьи</p>
+            </div>
+            <span class="contact-link">D2 →</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      ECUjd — Программно-аппаратный комплекс оффлайн-настройки по логам • Связь: ECUjd@yandex.ru
+    </div>
+  </footer>
+
+  <script>
+    // Мобильное меню
+    const burgerBtn = document.getElementById('burgerBtn');
+    const mainNav = document.getElementById('mainNav');
+    burgerBtn.addEventListener('click', () => {
+      mainNav.classList.toggle('open');
+    });
+    mainNav.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', () => mainNav.classList.remove('open'));
+    });
+
+    // Фильтр ЭБУ по маркам
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const ecuCards = document.querySelectorAll('.ecu-card');
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const filter = btn.dataset.filter;
+        ecuCards.forEach(card => {
+          if (filter === 'all' || card.dataset.brand === filter) {
+            card.classList.remove('hidden');
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+      });
+    });
+
+    // Копирование email
+    const copyBtn = document.getElementById('copyBtn');
+    const emailText = document.getElementById('emailText').textContent;
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(emailText).then(() => {
+        copyBtn.textContent = 'Скопировано!';
+        setTimeout(() => { copyBtn.textContent = 'Скопировать'; }, 2000);
+      });
+    });
+  </script>
+</body>
+</html>
